@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hexabyte S3 Bucket Tool</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    label { display: block; margin-top: 0.75rem; font-weight: 600; }
+    input { width: 100%; padding: 0.5rem; margin-top: 0.25rem; box-sizing: border-box; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+    button { padding: 0.5rem 0.9rem; cursor: pointer; }
+    pre { background: #111; color: #eee; padding: 1rem; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h2>Hexabyte S3 Bucket Manager</h2>
+
+  <label>Access Key
+    <input id="accessKey" type="text" placeholder="Your Hexabyte Access Key" />
+  </label>
+  <label>Secret Key
+    <input id="secretKey" type="password" placeholder="Your Hexabyte Secret Key" />
+  </label>
+  <label>Bucket Name (3-63 chars, lowercase a-z, 0-9, hyphens only, no dots)
+    <input id="bucketName" type="text" placeholder="my-hexabyte-bucket-123" />
+  </label>
+
+  <div class="row">
+    <button id="btnList">List Buckets</button>
+    <button id="btnCreate">Create Bucket</button>
+    <button id="btnEmpty">Empty Bucket</button>
+    <button id="btnDelete">Delete Bucket</button>
+  </div>
+
+  <pre id="out">Ready.</pre>
+
+  <script type="module">
+    import {
+      S3Client,
+      ListBucketsCommand,
+      CreateBucketCommand,
+      ListObjectsV2Command,
+      DeleteObjectsCommand,
+      DeleteBucketCommand
+    } from "https://esm.sh/@aws-sdk/client-s3@3";
+
+    const out = document.getElementById("out");
+    const log = (data) => {
+      out.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    };
+
+    function getClient() {
+      const accessKeyId = document.getElementById("accessKey").value.trim();
+      const secretAccessKey = document.getElementById("secretKey").value.trim();
+      if (!accessKeyId || !secretAccessKey) {
+        throw new Error("Enter both Access Key and Secret Key first.");
+      }
+      return new S3Client({
+        region: "ume1",
+        endpoint: "https://s3.hexabyte.se",
+        forcePathStyle: true,
+        credentials: { accessKeyId, secretAccessKey }
+      });
+    }
+
+    function getBucket() {
+      const name = document.getElementById("bucketName").value.trim();
+      if (!/^[a-z0-9-]{3,63}$/.test(name) || name.startsWith("-") || name.endsWith("-")) {
+        throw new Error("Bucket name must be 3-63 chars, lowercase letters/numbers/hyphens only, no dots.");
+      }
+      return name;
+    }
+
+    document.getElementById("btnList").onclick = async () => {
+      try {
+        const res = await getClient().send(new ListBucketsCommand({}));
+        log(res.Buckets || []);
+      } catch (e) {
+        log("ERROR: " + e.message);
+      }
+    };
+
+    document.getElementById("btnCreate").onclick = async () => {
+      try {
+        const Bucket = getBucket();
+        await getClient().send(new CreateBucketCommand({ Bucket }));
+        log("Created bucket: " + Bucket);
+      } catch (e) {
+        log("ERROR: " + e.message);
+      }
+    };
+
+    document.getElementById("btnEmpty").onclick = async () => {
+      try {
+        const Bucket = getBucket();
+        const client = getClient();
+        let deletedCount = 0;
+
+        while (true) {
+          const listed = await client.send(new ListObjectsV2Command({ Bucket }));
+          const contents = listed.Contents || [];
+          if (contents.length === 0) break;
+
+          await client.send(new DeleteObjectsCommand({
+            Bucket,
+            Delete: { Objects: contents.map((obj) => ({ Key: obj.Key })) }
+          }));
+          deletedCount += contents.length;
+        }
+        log(`Emptied ${Bucket} (deleted ${deletedCount} objects).`);
+      } catch (e) {
+        log("ERROR: " + e.message);
+      }
+    };
+
+    document.getElementById("btnDelete").onclick = async () => {
+      try {
+        const Bucket = getBucket();
+        await getClient().send(new DeleteBucketCommand({ Bucket }));
+        log("Deleted bucket: " + Bucket);
+      } catch (e) {
+        log("ERROR: " + e.message);
+      }
+    };
+  </script>
+</body>
+</html>
