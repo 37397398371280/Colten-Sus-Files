@@ -3339,7 +3339,7 @@ async function addFiles(files){
     try{
       if(/^(txt|md|csv|tsv|json|log|js|ts|py|html|css|xml|ya?ml|srt)$/.test(ext)||mime.startsWith('text/'))items.push(textFile(await file.text(),at));
       else if(ext==='svg'||mime==='image/svg+xml')items.push(await imageItem(await sizedSvg(file),at,true));
-      else if(mime==='image/gif'&&window.GifReader||/^(video|audio)\
+      else if(mime==='image/gif'&&window.GifReader||/^(video|audio)\//.test(mime))items.push(await mediaItem(file,mime,at));
       else if(mime.startsWith('image/'))items.push(await imageItem(file,at));
       else toast(file.name+' can’t go on the board');
     }catch{toast('Could not open '+file.name)}
