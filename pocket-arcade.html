@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pocket Arcade</title>
+<meta name="claude:search" content="A mini arcade website with 14 browser games, including snake, brick breaker, mine finder, tic-tac-toe and a number-merging puzzle. Pick a colorful tile and play with taps, mouse or keyboard.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eeeafd;--card:#fff;--ink:#231b4d;--hi:#5b3df5;--on:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#171233;--card:#2a2258;--ink:#f1eeff;--hi:#ffcf3f;--on:#231b4d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#171233;--card:#2a2258;--ink:#f1eeff;--hi:#ffcf3f;--on:#231b4d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px Fredoka,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px;text-align:center}
+h1{font-size:2.3rem;margin:8px 0 16px}
+button,input{font:inherit;border:0;border-radius:12px;padding:10px 16px}
+button{background:var(--card);color:var(--ink);cursor:pointer;touch-action:manipulation}
+input{background:var(--card);color:var(--ink);width:180px;margin:4px}
+.main{background:var(--hi);color:var(--on);margin:4px}
+:focus-visible{outline:3px solid var(--hi)}
+.menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.menu button{padding:18px 8px;color:#231b4d;font-weight:600}
+.menu span{display:block;font-size:2.6rem}
+.grid{display:grid;gap:6px;max-width:360px;margin:12px auto}
+.grid button{aspect-ratio:1;padding:0;font-size:1.4rem;font-weight:600}
+.grid button.lit{background:var(--hi);color:var(--on)}
+canvas{width:100%;max-width:360px;background:#231b4d;border-radius:14px;touch-action:none}
+.say{min-height:1.5em;font-size:1.25rem;margin:10px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const app=document.getElementById('app');
+let off=[],msg,box;
+const rnd=n=>Math.random()*n|0, mix=a=>a.sort(()=>Math.random()-.5);
+const say=t=>msg.textContent=t;
+const every=(ms,f)=>{const i=setInterval(f,ms);off.push(()=>clearInterval(i));return i};
+const later=(ms,f)=>{const i=setTimeout(f,ms);off.push(()=>clearTimeout(i))};
+const onKey=f=>{const h=e=>{if(e.key.startsWith('Arrow'))e.preventDefault();f(e.key)};addEventListener('keydown',h);off.push(()=>removeEventListener('keydown',h))};
+function el(tag,text='',parent=box,cls=''){const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e}
+function btn(t,f,p=box){const b=el('button',t,p,'main');b.onclick=f;return b}
+function grid(cols,n,tap){const g=el('div','',box,'grid');g.style.gridTemplateColumns=`repeat(${cols},1fr)`;return [...Array(n)].map((_,i)=>{const b=el('button','',g);b.onclick=()=>tap(i);return b})}
+function canvas(){const c=el('canvas');c.width=c.height=300;return [c,c.getContext('2d')]}
+const rect=(x,X,y,w,h,col)=>{x.fillStyle=col;x.fillRect(X,y,w,h)};
+const pointer=(c,f)=>c.onpointermove=c.onpointerdown=e=>f((e.clientX-c.getBoundingClientRect().left)*300/c.clientWidth);
+function arrows(f){const d=el('div');[['◀','ArrowLeft'],['▲','ArrowUp'],['▼','ArrowDown'],['▶','ArrowRight']].forEach(([t,k])=>btn(t,()=>f(k),d));onKey(f)}
+const near=(i,w,h)=>{const r=i/w|0,c=i%w,a=[];for(let y=-1;y<2;y++)for(let x=-1;x<2;x++)if((x||y)&&r+y>=0&&r+y<h&&c+x>=0&&c+x<w)a.push(i+y*w+x);return a};
+
+const games=[
+['Snake','🐍','#8ee6a1',()=>{const[,x]=canvas();let s=[[7,7]],d=[1,0],next=d,f=[11,7],n=0;
+ arrows(k=>{const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];if(v&&(v[0]!=-d[0]||v[1]!=-d[1]))next=v});
+ const t=every(140,()=>{d=next;const h=[s[0][0]+d[0],s[0][1]+d[1]];
+  if(h.some(v=>v<0||v>14)||s.some(p=>p+''==h+'')){clearInterval(t);return say('Game over. Score: '+n)}
+  s.unshift(h);if(h+''==f+''){n++;do f=[rnd(15),rnd(15)];while(s.some(p=>p+''==f+''))}else s.pop();
+  rect(x,0,0,300,300,'#231b4d');rect(x,f[0]*20,f[1]*20,19,19,'#ff6b8b');s.forEach(p=>rect(x,p[0]*20,p[1]*20,19,19,'#8ee6a1'));say('Score: '+n)})}],
+['Brick Breaker','🧱','#ffb37a',()=>{const[c,x]=canvas();let p=150,bx=150,by=250,dx=2,dy=-3,br=[];
+ for(let r=0;r<4;r++)for(let i=0;i<6;i++)br.push([i*50+2,r*18+20]);
+ pointer(c,v=>p=v);onKey(k=>p+=k=='ArrowLeft'?-25:k=='ArrowRight'?25:0);
+ const t=every(16,()=>{bx+=dx;by+=dy;if(bx<5||bx>295)dx=-dx;if(by<5)dy=-dy;
+  if(dy>0&&by>275&&by<285&&Math.abs(bx-p)<35){dy=-3;dx=(bx-p)/9}
+  const i=br.findIndex(([a,b])=>bx>a&&bx<a+46&&by>b&&by<b+14);if(i>=0){br.splice(i,1);dy=-dy}
+  rect(x,0,0,300,300,'#231b4d');br.forEach(([a,b])=>rect(x,a,b,46,14,'#ffb37a'));rect(x,p-30,280,60,8,'#fff');rect(x,bx-5,by-5,10,10,'#ffcf3f');
+  if(by>300||!br.length){clearInterval(t);say(br.length?'Missed it. Try again!':'You cleared the wall!')}})}],
+['Paddle Duel','🏓','#8fd3ff',()=>{const[c,x]=canvas();let p=150,q=150,bx=150,by=150,dx=2,dy=3,a=0,b=0;
+ pointer(c,v=>p=v);onKey(k=>p+=k=='ArrowLeft'?-25:k=='ArrowRight'?25:0);say('First to 5 wins');
+ const serve=()=>{bx=by=150;dx=rnd(2)?2:-2;dy=-dy};
+ const t=every(16,()=>{bx+=dx;by+=dy;q+=Math.max(-2,Math.min(2,bx-q));if(bx<5||bx>295)dx=-dx;
+  if(dy>0&&by>278&&by<286&&Math.abs(bx-p)<35){dy=-dy;dx=(bx-p)/8}
+  if(dy<0&&by<22&&by>14&&Math.abs(bx-q)<35){dy=-dy;dx=(bx-q)/8}
+  if(by<0){a++;serve();say(`You ${a}, computer ${b}`)}if(by>300){b++;serve();say(`You ${a}, computer ${b}`)}
+  rect(x,0,0,300,300,'#231b4d');rect(x,p-30,282,60,8,'#8fd3ff');rect(x,q-30,10,60,8,'#ff6b8b');rect(x,bx-5,by-5,10,10,'#fff');
+  if(a>4||b>4){clearInterval(t);say(a>4?'You win!':'Computer wins')}})}],
+['Tic-Tac-Toe','❌','#ffa8c5',()=>{let v=Array(9).fill(''),done;
+ const win=m=>['012','345','678','036','147','258','048','246'].some(l=>[...l].every(i=>v[i]==m));
+ const put=(i,m)=>{v[i]=cells[i].textContent=m;if(win(m)){done=1;say(m=='X'?'You win!':'Computer wins')}else if(!v.includes('')){done=1;say('Draw')}};
+ const spot=m=>v.findIndex((c,i)=>{if(c)return false;v[i]=m;const w=win(m);v[i]='';return w});
+ const cells=grid(3,9,i=>{if(done||v[i])return;put(i,'X');if(done)return;let j=spot('O');if(j<0)j=spot('X');if(j<0){const e=v.map((c,i)=>c?-1:i).filter(i=>i>=0);j=!v[4]?4:e[rnd(e.length)]}put(j,'O')});say('You are X')}],
+['Memory Match','🃏','#c9b6ff',()=>{const a=mix([...'🍎🍌🍇🍓🥝🍍🍒🥑'].flatMap(e=>[e,e]));let open=[],m=0,found=0;
+ const c=grid(4,16,i=>{if(open.length>1||c[i].textContent)return;c[i].textContent=a[i];open.push(i);if(open.length<2)return;m++;const[p,q]=open;
+  if(a[p]==a[q]){open=[];found++;say(found==8?`Solved in ${m} moves!`:'Match!')}else later(700,()=>{c[p].textContent=c[q].textContent='';open=[]})})}],
+['Number Merge','🔢','#ffe27a',()=>{let v=Array(16).fill(0),score=0;const c=grid(4,16,()=>{});
+ const add=()=>{const e=v.map((n,i)=>n?-1:i).filter(i=>i>=0);if(e.length)v[e[rnd(e.length)]]=rnd(10)?2:4};
+ const draw=()=>{c.forEach((b,i)=>{b.textContent=v[i]||'';b.classList.toggle('lit',v[i]>=64)});say('Score: '+score)};
+ arrows(k=>{if(!k.startsWith('Arrow'))return;const old=v+'';
+  for(let l=0;l<4;l++){const ids=[0,1,2,3].map(i=>/Left|Right/.test(k)?l*4+i:i*4+l);if(/Right|Down/.test(k))ids.reverse();
+   const n=ids.map(i=>v[i]).filter(Boolean);for(let i=0;i<n.length-1;i++)if(n[i]==n[i+1]){n[i]*=2;score+=n[i];n.splice(i+1,1)}
+   ids.forEach((id,i)=>v[id]=n[i]||0)}
+  if(v+''!=old)add();draw();
+  if(v.every((n,i)=>n&&(i%4>2||n!=v[i+1])&&n!=v[i+4]))say('No moves left. Score: '+score)});add();add();draw()}],
+['Mine Finder','💣','#ff9d9d',()=>{const bombs=new Set;let left=54,done,flag;
+ const c=grid(8,64,i=>{if(done)return;if(flag){if(!c[i].disabled)c[i].textContent=c[i].textContent?'':'🚩';return}
+  if(c[i].textContent=='🚩')return;
+  if(!bombs.size)while(bombs.size<10){const b=rnd(64);if(b!=i)bombs.add(b)}
+  if(bombs.has(i)){done=1;bombs.forEach(b=>c[b].textContent='💣');return say('Boom! You hit a mine.')}open(i);if(!left){done=1;say('All clear, you win!')}});
+ const open=i=>{if(c[i].disabled)return;c[i].disabled=true;c[i].style.opacity=.55;left--;const n=near(i,8,8).filter(j=>bombs.has(j)).length;c[i].textContent=n||'';if(!n)near(i,8,8).forEach(open)};
+ const f=btn('Flag mode: off',()=>{flag=!flag;f.textContent='Flag mode: '+(flag?'on':'off')});say('10 hidden mines')}],
+['Lights Out','💡','#fff09a',()=>{let n=0;const flip=i=>[i,i-5,i+5,i%5?i-1:-1,i%5<4?i+1:-1].forEach(j=>c[j]&&c[j].classList.toggle('lit'));
+ const c=grid(5,25,i=>{flip(i);n++;say(c.some(b=>b.classList.contains('lit'))?'Moves: '+n:`Lights out in ${n} moves!`)});for(let i=0;i<12;i++)flip(rnd(25));say('Turn every light off')}],
+['Slide Puzzle','🧩','#a5f0e0',()=>{const v=[...Array(16)].map((_,i)=>(i+1)%16);let e=15;
+ const move=i=>{if(Math.abs(i-e)==4||(Math.abs(i-e)==1&&(i/4|0)==(e/4|0))){[v[e],v[i]]=[v[i],v[e]];e=i;return 1}};
+ const draw=()=>c.forEach((b,i)=>b.textContent=v[i]||'');
+ const c=grid(4,16,i=>{if(move(i)){draw();if(v.slice(0,15).every((n,i)=>n==i+1))say('Solved!')}});
+ for(let i=0;i<600;i++)move(rnd(16));draw();say('Put 1 to 15 in order')}],
+['Mole Bop','🐹','#e8c39e',()=>{let m=-1,n=0,time=30;const c=grid(3,9,i=>{if(i==m&&time){n++;c[m].textContent='';m=-1}});
+ every(700,()=>{if(!time)return;if(c[m])c[m].textContent='';m=rnd(9);c[m].textContent='🐹'});
+ const t=every(1000,()=>{say(`Time ${--time}  Score ${n}`);if(!time){clearInterval(t);say('Time! You bopped '+n)}});say('Tap the moles')}],
+['Color Echo','🎵','#9fb4ff',()=>{let seq=[],pos=0,busy=1;const cols=['#e5484d','#30a46c','#3b82f6','#f5a524'];
+ const flash=i=>{c[i].style.opacity=1;later(300,()=>c[i].style.opacity=.35)};
+ const round=()=>{busy=1;pos=0;seq.push(rnd(4));say('Watch… level '+seq.length);seq.forEach((s,i)=>later(600*i+500,()=>flash(s)));later(600*seq.length+500,()=>{busy=0;say('Your turn')})};
+ const c=grid(2,4,i=>{if(busy)return;flash(i);if(i!=seq[pos]){busy=1;return say('Wrong color. You reached level '+seq.length)}if(++pos==seq.length){busy=1;later(500,round)}});
+ c.forEach((b,i)=>{b.style.background=cols[i];b.style.opacity=.35});const s=btn('Start',()=>{s.remove();round()})}],
+['Rock Paper Scissors','✂️','#d4f58a',()=>{let w=0,l=0;['✊ Rock','✋ Paper','✌️ Scissors'].forEach((t,i,a)=>btn(t,()=>{const b=rnd(3),r=(i-b+3)%3;if(r==1)w++;if(r==2)l++;say(`Computer: ${a[b]}. ${['Tie','You win','You lose'][r]} (${w} to ${l})`)}));say('Make your move')}],
+['Reaction Test','⚡','#ffc2f0',()=>{let state=0,start,id;const b=btn('Tap to start',()=>{
+ if(state==1){clearTimeout(id);state=0;b.textContent='Too soon! Tap to retry'}
+ else if(state==2){state=0;b.textContent=`${Date.now()-start} ms. Tap to retry`}
+ else{state=1;b.textContent='Wait for GO…';id=setTimeout(()=>{state=2;start=Date.now();b.textContent='GO!'},1000+rnd(3000));off.push(()=>clearTimeout(id))}});b.style.cssText='width:100%;height:220px;font-size:1.6rem'}],
+['Math Sprint','➗','#b8e1ff',()=>{let n=0,time=30,ans,t;const q=el('h2'),i=el('input');i.inputMode='numeric';i.setAttribute('aria-label','Answer');
+ const next=()=>{const a=2+rnd(11),b=2+rnd(11);ans=a*b;q.textContent=`${a} × ${b}`;i.value=''};
+ i.oninput=()=>{if(!time)return;if(!t)t=every(1000,()=>{say(`Time ${--time}  Score ${n}`);if(!time){clearInterval(t);say('Time! Score: '+n)}});if(+i.value==ans){n++;next()}};next();say('30 seconds. Type to start.')}]
+];
+
+function route(){off.forEach(f=>f());off=[];app.textContent='';box=app;
+ const g=games[location.hash.slice(6)];
+ if(!g||!location.hash.startsWith('#game-')){el('h1','🕹️ Pocket Arcade');const m=el('div','',app,'menu');
+  games.forEach(([name,icon,col],i)=>{const b=el('button','',m);b.style.background=col;el('span',icon,b);b.append(name);b.onclick=()=>location.hash='game-'+i});return}
+ btn('All games',()=>location.hash='');btn('New game',route);el('h2',g[0]);msg=el('div','',app,'say');g[3]();scrollTo(0,0)}
+addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
